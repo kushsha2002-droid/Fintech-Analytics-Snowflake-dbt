@@ -142,6 +142,12 @@ A separate, opt-in [dbt incremental merge model](models/marts/fct_transactions_i
 
 An isolated, opt-in [dbt snapshot](snapshots/customer_history_snapshot_lab.yml) uses the check strategy to preserve customer attribute history (SCD Type 2). A simulated standard-to-premium tier change and replay are validated by a separate reconciliation test. The original customer dimension, seeds and reporting tables are unchanged. Live Snowflake execution on December 11, 2026 confirmed 500 baseline versions, 501 versions after the upgrade and 501 after replay, with 500 current customers throughout. All three targeted builds passed reconciliation. A read-only query independently displayed the historical Standard and current Premium versions of customer C0001. See the [snapshot lab documentation](docs/customer_history_snapshot.md) for the design, commands and recorded execution evidence.
 
+## Continuous integration
+
+[![Portfolio CI](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/workflows/portfolio-ci.yml/badge.svg)](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/workflows/portfolio-ci.yml)
+
+GitHub Actions validates the base dbt project and optional labs using a credential-free parse-only profile, checks synthetic seed integrity and exact financial totals, and runs automated Streamlit regression tests for the full-year KPIs, combined filters, reset and empty selections. Both jobs passed in the [first workflow run](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/runs/48771298528) on December 11, 2026. CI does not connect to Snowflake or deploy warehouse objects; live build and reconciliation evidence is recorded separately. See [CI documentation](docs/continuous_integration.md).
+
 ## Reproducibility
 
 ### Public dashboard
