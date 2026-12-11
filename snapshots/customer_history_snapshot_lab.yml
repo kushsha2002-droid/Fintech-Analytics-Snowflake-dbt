@@ -1,0 +1,13 @@
+snapshots:
+  - name: customer_history_snapshot_lab
+    relation: ref('customer_snapshot_source_lab')
+    description: Isolated SCD Type 2 history of simulated customer attribute changes.
+    config:
+      enabled: "{{ var('enable_snapshot_lab', false) | as_bool }}"
+      unique_key: customer_id
+      strategy: check
+      check_cols:
+        - country
+        - customer_tier
+        - signup_date
+      tags: ['snapshot_lab']
