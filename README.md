@@ -1,91 +1,152 @@
 # Fintech Customer & Transaction Analytics
 
-A learning portfolio project for analytics engineering using dbt Core, Snowflake, SQL and Git. All data is synthetic; no real financial or customer data is used. This is not an ARQ dataset or affiliated project.
+**Snowflake · dbt Core · SQL · Git · Dimensional Modeling · Data Quality**
 
-## Live Snowflake execution and dbt lineage
+An analytics engineering portfolio project that transforms synthetic financial transaction and customer records into governed-by-tests, analysis-ready datasets on Snowflake. The pipeline standardizes and deduplicates transaction data, builds customer and transaction models, and publishes monthly revenue and customer value marts.
 
-The project was run against a Snowflake trial account using dbt Core with RSA key-pair authentication and a dedicated project role. The live `dbt build` completed successfully in 9.50 seconds.
+> **Data disclosure:** All customer and transaction records are synthetic. The project is independent and is not affiliated with any financial institution.
+
+## Project results
+
+| Data engineering | Result | Business analytics | Result |
+| --- | ---: | --- | ---: |
+| Raw transaction records | 5,025 | Completed transactions | 4,359 |
+| Distinct transactions | 5,000 | Completed transaction volume | $4,401,594.04 |
+| Exact duplicate rows removed | 25 | Simulated fee revenue | $66,024.17 |
+| Customer records | 500 | Overall success rate | 87.18% |
+| dbt SQL models | 6 | Failed transactions | 442 |
+| Live dbt data tests | 24/24 passed | Pending transactions | 199 |
+
+Business KPIs were independently recalculated from the committed synthetic seeds using the existing model definitions. The historical Snowflake build results are evidenced separately below. Fee revenue is not transaction volume, profit or actual company revenue.
+
+[Read the business performance report](docs/business_findings.md) · [Explore business SQL](analyses/business_questions.sql)
+
+## Data architecture
+
+```mermaid
+flowchart LR
+    subgraph Seeds["Raw CSV seeds"]
+        C[raw_customers]
+        T[raw_transactions]
+    end
+    subgraph Staging["Staging views"]
+        SC[stg_customers]
+        ST[stg_transactions]
+    end
+    subgraph Dimensional["Dimensional tables"]
+        D[dim_customers]
+        F[fct_transactions]
+    end
+    subgraph Marts["Analytical marts"]
+        M[mart_monthly_revenue]
+        V[mart_customer_value]
+    end
+    C --> SC --> D --> F
+    T --> ST --> F
+    F --> M
+    F --> V
+    D --> V
+```
+
+| Model | Materialization | Grain | Purpose |
+| --- | --- | --- | --- |
+| [stg_customers](models/staging/stg_customers.sql) | View | Customer | Normalize country and tier |
+| [stg_transactions](models/staging/stg_transactions.sql) | View | Transaction | Normalize status and type; deduplicate |
+| [dim_customers](models/marts/dim_customers.sql) | Table | Customer | Customer attributes |
+| [fct_transactions](models/marts/fct_transactions.sql) | Table | Transaction | Enrich transactions and calculate completed volume and revenue |
+| [mart_monthly_revenue](models/marts/mart_monthly_revenue.sql) | Table | Month × country | Transaction counts, active customers, success rates, volume and fees |
+| [mart_customer_value](models/marts/mart_customer_value.sql) | Table | Customer | Period-level transaction volume and fee revenue, including customers without transactions |
+
+The two raw seeds contain 500 customers and 5,025 transaction records across five countries and 12 months of 2025. Exact duplicate records are removed in staging; conflicting transaction IDs fail uniqueness checks rather than being silently resolved. Integer USD cents preserve financial precision through the fact model.
+
+## Live Snowflake execution
+
+The historical build was executed using dbt Core against a Snowflake trial account with RSA key-pair authentication and a dedicated project role.
 
 | Build result | Count |
 | --- | ---: |
-| Seed datasets | 2 |
+| Seeds loaded | 2 |
 | SQL table models | 4 |
 | SQL view models | 2 |
-| Automated data quality tests passed | 24 / 24 |
-| Successful build operations | 32 / 32 |
-| Warnings / errors / skipped operations | 0 / 0 / 0 |
+| Data tests passed | 24/24 |
+| Successful operations | 32/32 |
+| Warnings / errors / skipped | 0 / 0 / 0 |
+| Recorded elapsed time | 9.50 seconds |
 
-### dbt build results
+![Successful Snowflake dbt build with 32 passing operations](dbt-build-results.png)
 
-![Live dbt build: 32 successful operations, including 24 passing data quality tests](dbt-build-results.png)
+### Generated dbt lineage
 
-### Interactive dbt lineage
+![dbt lineage showing seeds, staging models, dimensional tables, analytical marts and singular tests](dbt-lineage-graph.png)
 
-![Generated dbt lineage graph showing raw seeds, staging, dimensional models, analytical marts and custom tests](dbt-lineage-graph.png)
+The screenshots capture the original successful build and generated dbt documentation. The reported runtime is specific to that execution and is not a production performance benchmark.
 
-The documentation was generated with `dbt docs generate` and reviewed in the interactive lineage graph served locally with `dbt docs serve`. The screenshots document an actual successful run, rather than an illustrative diagram. All transaction and customer data is synthetic.
+## Data quality
 
-## Automated Windows setup (original starter bundle)
+The project defines 21 generic tests in [models/schema.yml](models/schema.yml) and three custom SQL tests in [tests/](tests/).
 
-The setup launcher and helper scripts described below belong to the original local starter bundle and are not part of this repository's committed files. The completed live run used manual dbt configuration with key-pair authentication.
-1. Extract this ZIP to a normal folder (not inside the ZIP viewer). Install Python 3.11 or 3.12 from https://www.python.org/downloads/windows/ if needed; enable the launcher or PATH during installation.
-2. Double-click `START_WINDOWS.cmd`. Or open PowerShell in the extracted project and run `py -3.12 setup_project.py` (use `-3.11` if installed instead).
-3. Confirm this is your own Snowflake trial. Enter the Snowflake account identifier (`organization-account`, not the Snowsight URL) and username. In Snowsight, find account details from the account menu; copy the account identifier. See https://docs.snowflake.com/en/user-guide/admin-account-identifier.
-4. Choose username/password with MFA (default), or browser SSO only if your Snowflake account supports it. Enter credentials only locally; finish official authentication prompts. Multiple MFA prompts may occur. Never send credentials to a chat or put them in Git. If authentication fails, stop and resolve it through Snowflake; do not weaken MFA or other security settings.
-5. The launcher creates the project warehouse/database/schema if needed, installs dbt into `.venv`, loads the CSV seeds, builds models, runs tests and generates documentation. It stops at the first failed command. No shared dbt profile is changed. Re-running can update project objects with matching names; it does not remove failed or partially created objects. Use only your own trial account. Existing warehouse settings are not overwritten.
-6. If asked, optionally initialize a local Git repository. The script does not commit or upload files. Review and publish manually after checking for secrets.
+| Validation | Coverage |
+| --- | --- |
+| Uniqueness and required fields | Customer IDs, transaction IDs and analytical keys |
+| Referential integrity | Transactions reference valid customers |
+| Accepted values | Customer tier and transaction status |
+| Amount integrity | Positive transaction amounts, valid fees and zero fees on non-completed transactions |
+| Mart grain | Unique month-country combinations |
+| Financial reconciliation | Fee revenue reconciles from the fact model to both analytical marts |
 
-Authentication details are read from the local terminal and passed to dbt through process environment variables; the temporary profile contains environment variable references only. Snowflake's connector may cache official authentication tokens on your computer according to its settings. No new paid subscription is initiated. Installing packages and connecting to Snowflake require Internet access. The original Windows launcher was not used for the verified live run; the pipeline was executed directly with dbt Core. The alternative manual setup below is for troubleshooting or customization.
+The original live build passed all 24 tests.
 
-## Scope
-500 customers, 5,000 distinct transactions, 25 intentionally duplicated rows; five countries, 12 months of 2025. Values are USD cents, not original local currencies. Fee revenue is simulated (1.5% of completed volume, rounded to cents); it is not profit or transaction volume. Pending transactions count in the success-rate denominator. The customer value mart covers the dataset period, not lifetime value.
+## Business findings
 
-## Model lineage
-```mermaid
-flowchart LR
-  raw_customers --> stg_customers --> dim_customers --> fct_transactions
-  raw_transactions --> stg_transactions --> fct_transactions
-  fct_transactions --> mart_monthly_revenue
-  fct_transactions --> mart_customer_value
-  dim_customers --> mart_customer_value
+- **Transaction performance:** 87.18% of 5,000 distinct transaction attempts completed; 8.84% failed and 3.98% remained pending.
+- **Fee revenue:** $66,024.17 on $4.40M of completed transaction volume.
+- **Geography:** Colombia contributed the highest simulated fee revenue ($15,083.85).
+- **Monthly performance:** October 2025 led with $6,025.79 in simulated fees.
+- **Customer value:** C0331 led with $364.48 in period fee revenue.
+
+The [business performance report](docs/business_findings.md) includes the complete monthly, geographic and transaction-type breakdowns, definitions and analytical limitations.
+
+## Reproducibility
+
+The committed project includes both CSV seeds, the dbt project configuration, SQL models, test definitions and business analysis queries.
+
+Prerequisites: Python, compatible dbt Core and dbt-snowflake versions supporting the project's `data_tests.arguments` syntax, and a Snowflake account with a warehouse and writable development schema. The exact package versions of the historical run are not recorded. Configure a local dbt profile named `fintech_analytics` using your own account and approved authentication method; the original execution used RSA key-pair authentication.
+
+```bash
+dbt debug
+dbt build
+dbt docs generate
+dbt docs serve
 ```
-Staging views normalize categorical fields and remove exact duplicates; marts are tables. Conflicting duplicate IDs fail uniqueness tests rather than being silently resolved. Seeds act as the raw inputs and are referenced via dbt `ref`.
 
-## Run on Windows (PowerShell)
-1. Create a Snowflake trial account at https://signup.snowflake.com/ if you do not have one. Trial compute consumes credits; the X-Small warehouse suspends after 60 seconds. Do not convert to paid without checking terms.
-2. Open Snowsight, create a SQL worksheet and execute `setup/snowflake_setup.sql` as SYSADMIN. This is a personal sandbox; for a shared account ask an administrator for a least-privilege development role instead.
-3. Install Python 3.11 or 3.12 and Git for Windows if needed. In PowerShell, navigate to the extracted project directory. Run:
-   ```powershell
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-   New-Item -ItemType Directory -Force "$HOME\.dbt" | Out-Null
-   # Do not overwrite an existing profiles.yml: merge the example profile manually if it exists.
-   if (!(Test-Path "$HOME\.dbt\profiles.yml")) { Copy-Item setup\profiles.example.yml "$HOME\.dbt\profiles.yml" }
-   $env:SNOWFLAKE_ACCOUNT = Read-Host 'Snowflake account identifier (org-account)'
-   $env:SNOWFLAKE_USER = Read-Host 'Snowflake username'
-   $cred = Get-Credential -UserName $env:SNOWFLAKE_USER -Message 'Snowflake password (MFA may be requested)'
-   $env:SNOWFLAKE_PASSWORD = $cred.GetNetworkCredential().Password
-   .\.venv\Scripts\dbt.exe debug
-   .\.venv\Scripts\dbt.exe build
-   .\.venv\Scripts\dbt.exe docs generate
-   .\.venv\Scripts\dbt.exe docs serve
-   ```
-   Use `py -3.12` instead if that is the version installed. If your Snowflake account uses SSO or key-pair authentication, adapt the sample profile using the official dbt authentication documentation instead of entering a password. Stop docs server with Ctrl+C; then `Remove-Item Env:SNOWFLAKE_PASSWORD`. Never share passwords, keys, MFA codes, or actual profiles.yml.
-4. Inspect Snowflake outputs in `FINTECH_ANALYTICS.DEV`. For example:
-   ```sql
-   select * from FINTECH_ANALYTICS.DEV.MART_MONTHLY_REVENUE order by TRANSACTION_MONTH, COUNTRY;
-   select * from FINTECH_ANALYTICS.DEV.MART_CUSTOMER_VALUE order by REVENUE_USD desc limit 10;
-   ```
-5. Use `analyses/business_questions.sql` as a guide for additional queries. In Snowsight replace dbt refs with schema-qualified table names and run statements individually.
-6. Optional Power BI: connect using the Snowflake connector and import both marts. Plot monthly fee revenue, transaction volume and weighted success rate (SUM completed_count / SUM transaction_count). Do not average percentages across countries. The dashboard is not included.
+Run from the repository root after installing the adapter and configuring the profile. Use an isolated development schema: a build creates or replaces project relations and consumes Snowflake compute credits. Keep credentials, private keys, local profiles and generated artifacts outside version control.
 
-## Git and GitHub
-Run `git init`, `git add .`, `git status`, and `git commit -m "Build fintech analytics models and tests"` inside the project. Review staged files before committing. Create an empty GitHub repository, then `git branch -M main`, `git remote add origin <your repo HTTPS URL>`, and `git push -u origin main`. Do not publish credentials. Capture dbt build and lineage screenshots only after your own successful run, and document what you learned and changed.
+Reference: [dbt Snowflake connection configuration](https://docs.getdbt.com/docs/core/connect-data-platform/snowflake-setup).
 
-## Local validation and limitations
-`python scripts/validate_local.py` runs portable model SQL and singular tests in an in-memory SQLite database; it is not a dbt compiler or Snowflake integration test. `python scripts/generate_data.py` regenerates the supplied seeds deterministically. The starter was initially validated offline; the Snowflake connection and full dbt build have since been verified in a live trial account, as documented above. A Power BI dashboard is not included.
+## Scope and limitations
 
-## Documentation
-- https://docs.getdbt.com/guides/snowflake
-- https://docs.getdbt.com/docs/local/connect-data-platform/snowflake-setup
-- https://docs.snowflake.com/en/user-guide/admin-trial-account
+- Financial metrics are based on simulated fees (1.5% of completed volume, rounded to cents), not real revenue or profitability.
+- Success rate uses all transaction attempts, including pending transactions. Aggregate using counts rather than averaging country or monthly percentages.
+- Customer value is limited to the dataset period and is not predictive lifetime value.
+- The project demonstrates batch analytics engineering, not live ingestion, fraud detection or a production deployment.
+- The portfolio contains SQL models, dbt documentation and execution evidence. A standalone BI dashboard is not currently included.
+
+## Repository structure
+
+```text
+.
+├── dbt_project.yml
+├── seeds/
+├── models/
+│   ├── staging/
+│   ├── marts/
+│   └── schema.yml
+├── tests/
+├── analyses/
+│   └── business_questions.sql
+├── docs/
+│   └── business_findings.md
+├── dbt-build-results.png
+├── dbt-lineage-graph.png
+└── README.md
+```
