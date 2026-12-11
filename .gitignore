@@ -1,0 +1,13 @@
+.venv/
+.env
+profiles.yml
+target/
+logs/
+dbt_packages/
+__pycache__/
+*.p8
+*.pem
+*.key
+*.sqlite
+*.log
+.env.*

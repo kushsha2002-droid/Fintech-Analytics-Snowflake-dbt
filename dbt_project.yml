@@ -1,0 +1,26 @@
+name: fintech_analytics
+version: '1.0.0'
+config-version: 2
+profile: fintech_analytics
+model-paths: ['models']
+seed-paths: ['seeds']
+test-paths: ['tests']
+analysis-paths: ['analyses']
+clean-targets: ['target', 'dbt_packages']
+models:
+  fintech_analytics:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+seeds:
+  fintech_analytics:
+    +quote_columns: false
+    raw_customers:
+      +column_types:
+        signup_date: varchar(10)
+    raw_transactions:
+      +column_types:
+        transaction_date: varchar(10)
+        amount_usd_cents: number(18,0)
+        fee_usd_cents: number(18,0)
