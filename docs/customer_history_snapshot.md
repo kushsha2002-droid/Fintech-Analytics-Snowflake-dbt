@@ -1,10 +1,10 @@
-# Customer history — SCD Type 2 snapshot lab
+# Customer history — SCD Type 2 snapshot validation
 
-Status: successfully executed and validated in Snowflake on December 11, 2026.
+Validated in Snowflake on December 11, 2026.
 
 An opt-in source view reads the original customer dimension and simulates a tier change for customer C0001. A separate dbt snapshot uses the check strategy and customer_id as its unique key, comparing country, customer_tier and signup_date. No original seeds, fact tables or dashboard relations are modified.
 
-The synthetic source lacks a reliable update timestamp. The snapshot timestamps represent observed state at execution time, not actual customer event times. The snapshot cannot recover changes between runs and this lab does not simulate hard deletes.
+The synthetic source lacks a reliable update timestamp. The snapshot timestamps represent observed state at execution time, not actual customer event times. The snapshot cannot recover changes between runs and hard deletes are outside the validation scope.
 
 ## Validated results
 
@@ -18,7 +18,7 @@ C0001 changes from standard to premium; the old version's dbt_valid_to equals th
 
 ## Execution
 
-Run against the existing development target with its original customer dimension populated. Enable only the snapshot lab. The snapshot must not already contain history for the initial baseline; if rerunning an already completed lab, inspect the existing history before attempting to reset. Snapshots preserve history and are not reset by --full-refresh.
+Run against the existing development target with its original customer dimension populated. The selector enables only the isolated snapshot and its reconciliation test. The snapshot must not already contain history for the initial baseline; if rerunning an existing snapshot, inspect the existing history before attempting to reset. Snapshots preserve history and are not reset by --full-refresh.
 
 ```powershell
 dbt build --select tag:snapshot_lab --profiles-dir "$HOME\.dbt-fintech" --vars "{enable_snapshot_lab: true, snapshot_lab_phase: baseline}"
@@ -26,7 +26,7 @@ dbt build --select tag:snapshot_lab --profiles-dir "$HOME\.dbt-fintech" --vars "
 dbt build --select tag:snapshot_lab --profiles-dir "$HOME\.dbt-fintech" --vars "{enable_snapshot_lab: true, snapshot_lab_phase: upgrade}"
 ```
 
-Run each command separately and verify the test before continuing. Warehouse compute is consumed. Do not return the simulated source to baseline after the upgrade unless intentionally demonstrating a third version.
+Each build must pass reconciliation before the next source state is applied. Warehouse compute is consumed. Do not return the simulated source to baseline after the upgrade unless intentionally demonstrating a third version.
 
 ## Recorded execution evidence
 
