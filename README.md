@@ -1,10 +1,18 @@
 # Fintech Customer & Transaction Analytics
 
-**Snowflake · dbt Core · SQL · Git · Dimensional Modeling · Data Quality**
+**Snowflake · dbt Core · SQL · Python · Streamlit · Plotly · Git · Dimensional Modeling**
 
 An analytics engineering portfolio project that transforms synthetic financial transaction and customer records into governed-by-tests, analysis-ready datasets on Snowflake. The pipeline standardizes and deduplicates transaction data, builds customer and transaction models, and publishes monthly revenue and customer value marts.
 
 > **Data disclosure:** All customer and transaction records are synthetic. The project is independent and is not affiliated with any financial institution.
+
+## Interactive financial dashboard
+
+[**Launch Fintech Transaction Intelligence →**](https://fintech-transaction-intelligence.streamlit.app)
+
+The public Streamlit application provides six financial KPI cards, seven interactive charts, dynamic executive insights, a customer leaderboard and filtered CSV downloads. Users can select customer countries, a contiguous month range and transaction types, or reset the filters to the full year.
+
+The application reproduces the existing dbt metric definitions from the committed synthetic CSV seeds using pandas. It is deliberately independent of the Snowflake warehouse, so the public demonstration does not require Snowflake credentials or consume warehouse compute credits. The separately built native Snowflake dashboard queries the actual dbt tables.
 
 ## Project results
 
@@ -17,7 +25,7 @@ An analytics engineering portfolio project that transforms synthetic financial t
 | dbt SQL models | 6 | Failed transactions | 442 |
 | Live dbt data tests | 24/24 passed | Pending transactions | 199 |
 
-Business KPIs were independently recalculated from the committed synthetic seeds using the existing model definitions. The historical Snowflake build results are evidenced separately below. Fee revenue is not transaction volume, profit or actual company revenue.
+Business KPIs were independently recalculated from the committed synthetic seeds using the existing model definitions, and the full-year KPIs were subsequently verified against live Snowflake queries and the Streamlit application. The historical Snowflake dbt build results are evidenced separately below. Fee revenue is not transaction volume, profit or actual company revenue.
 
 [Read the business performance report](docs/business_findings.md) · [Explore business SQL](analyses/business_questions.sql)
 
@@ -46,6 +54,10 @@ flowchart LR
     F --> M
     F --> V
     D --> V
+    F --> N[Native Snowflake dashboard]
+    M --> N
+    C --> P[Public Streamlit app: pandas and Plotly]
+    T --> P
 ```
 
 | Model | Materialization | Grain | Purpose |
@@ -106,7 +118,36 @@ The original live build passed all 24 tests.
 
 The [business performance report](docs/business_findings.md) includes the complete monthly, geographic and transaction-type breakdowns, definitions and analytical limitations.
 
+## Business intelligence & access control
+
+The native Snowflake dashboard, **Fintech Transaction Intelligence — 2025**, contains six KPI scorecards, seven SQL-backed visualizations and country/month filters. Customer rankings are recomputed from filtered fact rows; success and failure rates are calculated from counts.
+
+A dedicated `FINTECH_ANALYST_ROLE` was configured with warehouse/database/schema usage and SELECT access on the four analytical tables. The separate `FINTECH_DBT_ROLE` owns the transformation objects. Dashboard queries were executed using the analytics role and dedicated warehouse. The native dashboard remains private.
+
+### Recorded dashboard validation
+
+| Selection | Attempts | Completed volume | Fee revenue | Success rate | Transacting customers | Failed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All 2025 | 5,000 | $4,401,594.04 | $66,024.17 | 87.18% | 500 | 442 |
+| Colombia, all months | 1,156 | $1,005,569.25 | $15,083.85 | 87.54% | 117 | 102 |
+| All countries, October | 444 | $401,717.14 | $6,025.79 | 89.19% | 295 | 31 |
+
+All three selections were observed in the native Snowflake dashboard, with exact dollar figures reconciled to the committed seeds where the native cards display rounded units. Full-year and Colombia results also matched the deployed original Streamlit version. The updated Streamlit interface retains the original data and aggregation functions; deployment regression testing of the revised controls is separate from these recorded results.
+
 ## Reproducibility
+
+### Public dashboard
+
+Use Python 3.11 and the pinned dependencies:
+
+```bash
+pip install -r requirements.txt
+streamlit run streamlit_app.py
+```
+
+No account credentials or external dataset are required. The dependency file is for the dashboard only; dbt Core and its Snowflake adapter are installed separately.
+
+### Snowflake and dbt
 
 The committed project includes both CSV seeds, the dbt project configuration, SQL models, test definitions and business analysis queries.
 
@@ -129,12 +170,15 @@ Reference: [dbt Snowflake connection configuration](https://docs.getdbt.com/docs
 - Success rate uses all transaction attempts, including pending transactions. Aggregate using counts rather than averaging country or monthly percentages.
 - Customer value is limited to the dataset period and is not predictive lifetime value.
 - The project demonstrates batch analytics engineering, not live ingestion, fraud detection or a production deployment.
-- The portfolio contains SQL models, dbt documentation and execution evidence. A standalone BI dashboard is not currently included.
+- The native dashboard queries the private Snowflake warehouse; the public Streamlit app is a CSV-backed demonstration of equivalent business metrics. Historical dbt test results shown in the app are not rerun by the app.
 
 ## Repository structure
 
 ```text
 .
+├── streamlit_app.py
+├── requirements.txt
+├── .streamlit/config.toml
 ├── dbt_project.yml
 ├── seeds/
 ├── models/
