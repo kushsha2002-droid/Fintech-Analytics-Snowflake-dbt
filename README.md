@@ -140,7 +140,7 @@ A separate, opt-in [dbt incremental merge model](models/marts/fct_transactions_i
 
 ## Optional customer history snapshot lab
 
-An isolated, opt-in [dbt snapshot](snapshots/customer_history_snapshot_lab.yml) uses the check strategy to preserve customer attribute history (SCD Type 2). A simulated standard-to-premium tier change and replay are validated by a separate reconciliation test. The original customer dimension, seeds and reporting tables are unchanged. Implementation is committed; live execution is pending. See the [snapshot lab documentation](docs/customer_history_snapshot.md) for the design, commands and expected results.
+An isolated, opt-in [dbt snapshot](snapshots/customer_history_snapshot_lab.yml) uses the check strategy to preserve customer attribute history (SCD Type 2). A simulated standard-to-premium tier change and replay are validated by a separate reconciliation test. The original customer dimension, seeds and reporting tables are unchanged. Live Snowflake execution on December 11, 2026 confirmed 500 baseline versions, 501 versions after the upgrade and 501 after replay, with 500 current customers throughout. All three targeted builds passed reconciliation. A read-only query independently displayed the historical Standard and current Premium versions of customer C0001. See the [snapshot lab documentation](docs/customer_history_snapshot.md) for the design, commands and recorded execution evidence.
 
 ## Reproducibility
 
