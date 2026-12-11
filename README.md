@@ -138,6 +138,10 @@ All three selections were observed in the native Snowflake dashboard, with exact
 
 A separate, opt-in [dbt incremental merge model](models/marts/fct_transactions_incremental_lab.sql) and [reconciliation test](tests/assert_incremental_lab_reconciliation.sql) demonstrate a controlled insert, a pending-to-completed update, a backdated arrival and an identical-batch replay. The original fact table and dashboard relations are unchanged. The lab was successfully executed on December 11, 2026. All three targeted builds passed reconciliation (5,000 baseline rows → 5,001 after the delta → 5,001 after replay). Snowflake query history independently confirmed one insert and one update on the first MERGE and zero affected rows on replay. See the [incremental processing documentation](docs/incremental_processing.md) and [Snowflake execution evidence](docs/evidence/incremental_merge_history.csv). The six-model and 24-test results above refer to the original validated build.
 
+## Optional customer history snapshot lab
+
+An isolated, opt-in [dbt snapshot](snapshots/customer_history_snapshot_lab.yml) uses the check strategy to preserve customer attribute history (SCD Type 2). A simulated standard-to-premium tier change and replay are validated by a separate reconciliation test. The original customer dimension, seeds and reporting tables are unchanged. Implementation is committed; live execution is pending. See the [snapshot lab documentation](docs/customer_history_snapshot.md) for the design, commands and expected results.
+
 ## Reproducibility
 
 ### Public dashboard
