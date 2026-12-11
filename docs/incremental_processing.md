@@ -1,12 +1,12 @@
-# Incremental transaction processing — isolated lab
+# Incremental transaction processing and replay validation
 
-Status: successfully executed and validated in Snowflake on December 11, 2026.
+Validated in Snowflake on December 11, 2026.
 
-The original six dbt models, 24 recorded tests, seed data and dashboard relations are unchanged. This optional lab is disabled unless explicitly enabled with a project variable. It reads the validated fact table and writes a separate relation, `FCT_TRANSACTIONS_INCREMENTAL_LAB`.
+The original six dbt models, 24 recorded tests, seed data and dashboard relations are unchanged. The isolated incremental model is disabled unless explicitly enabled with a project variable. It reads the validated fact table and writes a separate relation, `FCT_TRANSACTIONS_INCREMENTAL_LAB`.
 
 ## Design
 
-The lab simulates an insert and a pending-to-completed update in a synthetic source batch. dbt's incremental materialization uses Snowflake MERGE with transaction_id as the unique key. On incremental runs, a set difference compares candidate rows with the current target and passes only new or changed rows to the merge. There is no reliable ingestion/update timestamp in the original CSV, so transaction_date is not used as a change watermark. This correctly detects the deliberately backdated insert. The comparison still scans the source and target; it is not a claim of source-scan savings or production CDC. Hard deletes are not handled. The candidate relies on the validated baseline's unique, non-null transaction IDs.
+The validation scenario simulates an insert and a pending-to-completed update in a synthetic source batch. dbt's incremental materialization uses Snowflake MERGE with transaction_id as the unique key. On incremental runs, a set difference compares candidate rows with the current target and passes only new or changed rows to the merge. There is no reliable ingestion/update timestamp in the original CSV, so transaction_date is not used as a change watermark. This correctly detects the deliberately backdated insert. The comparison still scans the source and target; it is not a claim of source-scan savings or production CDC. Hard deletes are not handled. The candidate relies on the validated baseline's unique, non-null transaction IDs.
 
 ## Controlled test cases — validated
 
@@ -23,7 +23,7 @@ The lab simulates an insert and a pending-to-completed update in a synthetic sou
 
 ## Execution
 
-Use the existing local dbt environment and project profile, not the dashboard's read-only analytics role. Confirm the target is the intended development schema with the existing fact table. Run only the lab selector (no leading or trailing plus).
+Use the existing local dbt environment and project profile, not the dashboard's read-only analytics role. Confirm the target is the intended development schema with the existing fact table. The selector targets the incremental model and its reconciliation test without rebuilding upstream relations.
 
 ```powershell
 dbt build --select fct_transactions_incremental_lab --full-refresh --profiles-dir "$HOME\.dbt-fintech" --vars "{enable_incremental_lab: true, incremental_lab_phase: baseline}"
@@ -31,7 +31,7 @@ dbt build --select fct_transactions_incremental_lab --profiles-dir "$HOME\.dbt-f
 dbt build --select fct_transactions_incremental_lab --profiles-dir "$HOME\.dbt-fintech" --vars "{enable_incremental_lab: true, incremental_lab_phase: delta}"
 ```
 
-The first full-refresh affects only the lab relation. The subsequent runs use MERGE. Do not run baseline without full-refresh after the delta: the lab intentionally does not implement hard deletes. Existing profile credentials remain local. Warehouse compute is consumed during these builds.
+The first full-refresh affects only the isolated relation. The subsequent runs use MERGE. Do not run baseline without full-refresh after the delta: the incremental model intentionally does not implement hard deletes. Existing profile credentials remain local. Warehouse compute is consumed during these builds.
 
 ## Recorded execution evidence
 
@@ -65,6 +65,6 @@ where query_type = 'MERGE'
 order by start_time desc;
 ```
 
-The reconciliation test confirms that the lab contains 5,001 unique transactions after the delta and replay, with the expected integer-cent totals and unchanged baseline records outside the simulated update. Query history separately establishes that the replay affected zero rows. The original six-model build and dashboards remain separate.
+The reconciliation test confirms that the incremental relation contains 5,001 unique transactions after the delta and replay, with the expected integer-cent totals and unchanged baseline records outside the simulated update. Query history separately establishes that the replay affected zero rows. The original six-model build and dashboards remain separate.
 
 Reference: https://docs.getdbt.com/docs/build/incremental-models
