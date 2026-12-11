@@ -1,0 +1,14 @@
+# Parse-only placeholder profile. Never use this for a warehouse build.
+fintech_analytics:
+  target: ci
+  outputs:
+    ci:
+      type: snowflake
+      account: ci-placeholder
+      user: ci-placeholder
+      password: not-a-real-password
+      role: CI_PLACEHOLDER
+      database: CI_PLACEHOLDER
+      warehouse: CI_PLACEHOLDER
+      schema: CI_PLACEHOLDER
+      threads: 1
