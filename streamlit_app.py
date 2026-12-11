@@ -18,16 +18,34 @@ st.markdown("""
 [data-testid="stMetricLabel"] {color:#AAB9CD;}
 [data-testid="stMetricValue"] {font-weight:650;font-size:clamp(1.4rem,2.1vw,2.05rem);}
 h1,h2,h3 {letter-spacing:-0.035em;}
-.kpi-card {background:#152237;border:1px solid #2A3B52;border-top:3px solid var(--accent);border-radius:12px;padding:16px 18px;min-height:130px;margin-bottom:5px;}
+.kpi-card {background:#152237;border:1px solid #2A3B52;border-radius:12px;padding:16px 18px;min-height:130px;margin-bottom:5px;}
 .kpi-label {color:#B4C3D7;font-size:0.80rem;font-weight:600;letter-spacing:.045em;text-transform:uppercase;}
-.kpi-value {color:var(--accent);font-weight:700;font-size:clamp(1.6rem,2.6vw,2.6rem);line-height:1.35;font-variant-numeric:tabular-nums;}
+.kpi-value {font-weight:700;font-size:clamp(1.6rem,2.6vw,2.6rem);line-height:1.35;font-variant-numeric:tabular-nums;}
 .kpi-detail {color:#AAB9CD;font-size:.83rem;}
-.insight {background:#152237;border-left:3px solid var(--accent);border-radius:8px;padding:13px 16px;min-height:108px;}
+.insight {background:#152237;border-radius:8px;padding:13px 16px;min-height:108px;}
 .insight-label {font-size:.78rem;color:#AAB9CD;text-transform:uppercase;letter-spacing:.04em;}
 .insight-value {font-size:1.13rem;font-weight:650;color:#E2E8F0;margin:4px 0;}
 .insight-detail {font-size:.82rem;color:#B4C3D7;}
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap:.7rem;}
 
+.kpi-card.accent-blue {border-top:3px solid #60A5FA;}
+.kpi-card.accent-blue .kpi-value {color:#60A5FA;}
+.insight.accent-blue {border-left:3px solid #60A5FA;}
+.kpi-card.accent-teal {border-top:3px solid #2DD4BF;}
+.kpi-card.accent-teal .kpi-value {color:#2DD4BF;}
+.insight.accent-teal {border-left:3px solid #2DD4BF;}
+.kpi-card.accent-red {border-top:3px solid #FB7185;}
+.kpi-card.accent-red .kpi-value {color:#FB7185;}
+.insight.accent-red {border-left:3px solid #FB7185;}
+.kpi-card.accent-amber {border-top:3px solid #FBBF24;}
+.kpi-card.accent-amber .kpi-value {color:#FBBF24;}
+.insight.accent-amber {border-left:3px solid #FBBF24;}
+.kpi-card.accent-green {border-top:3px solid #34D399;}
+.kpi-card.accent-green .kpi-value {color:#34D399;}
+.insight.accent-green {border-left:3px solid #34D399;}
+.kpi-card.accent-purple {border-top:3px solid #A78BFA;}
+.kpi-card.accent-purple .kpi-value {color:#A78BFA;}
+.insight.accent-purple {border-left:3px solid #A78BFA;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -81,9 +99,12 @@ def compact_money(value):
     return money(value)
 
 
+ACCENT_NAMES = {"#60A5FA":"blue","#2DD4BF":"teal","#FB7185":"red","#FBBF24":"amber","#34D399":"green","#A78BFA":"purple"}
+
+
 def kpi_card(label, value, detail, color):
     st.markdown(
-        f'<div class="kpi-card" style="--accent:{color}">'
+        f'<div class="kpi-card accent-{ACCENT_NAMES[color]}">'
         f'<div class="kpi-label">{escape(label)}</div>'
         f'<div class="kpi-value">{escape(value)}</div>'
         f'<div class="kpi-detail">{escape(detail)}</div></div>',
@@ -93,7 +114,7 @@ def kpi_card(label, value, detail, color):
 
 def insight_card(label, value, detail, color):
     st.markdown(
-        f'<div class="insight" style="--accent:{color}">'
+        f'<div class="insight accent-{ACCENT_NAMES[color]}">'
         f'<div class="insight-label">{escape(label)}</div>'
         f'<div class="insight-value">{escape(value)}</div>'
         f'<div class="insight-detail">{escape(detail)}</div></div>',
@@ -302,7 +323,7 @@ for col, (label, value, detail, color) in zip(st.columns(3), [
 ]):
     with col:
         kpi_card(label, value, detail, color)
-st.markdown("""
+st.html("""
 <div style="background:#152237;border:1px solid #2A3B52;border-radius:12px;padding:18px;margin:12px 0;">
 <div style="color:#94A3B8;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;">Data architecture</div>
 <div style="text-align:center;margin:12px auto;padding:10px;border:1px solid #60A5FA;border-radius:8px;max-width:280px;">Synthetic CSV seeds</div>
@@ -317,7 +338,7 @@ st.markdown("""
 </div>
 </div>
 </div>
-""", unsafe_allow_html=True)
+""")
 st.markdown("""
 **Warehouse reporting path:** Synthetic CSV seeds → Snowflake staging views → dbt customer dimension and transaction fact → analytical marts → native Snowflake dashboard.
 
