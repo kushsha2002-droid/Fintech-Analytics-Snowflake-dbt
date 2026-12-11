@@ -303,6 +303,22 @@ for col, (label, value, detail, color) in zip(st.columns(3), [
     with col:
         kpi_card(label, value, detail, color)
 st.markdown("""
+<div style="background:#152237;border:1px solid #2A3B52;border-radius:12px;padding:18px;margin:12px 0;">
+<div style="color:#94A3B8;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;">Data architecture</div>
+<div style="text-align:center;margin:12px auto;padding:10px;border:1px solid #60A5FA;border-radius:8px;max-width:280px;">Synthetic CSV seeds</div>
+<div style="display:flex;gap:12px;flex-wrap:wrap;">
+<div style="flex:1;min-width:220px;text-align:center;line-height:1.8;padding:12px;background:#0B1424;border-radius:8px;">
+<div style="color:#60A5FA;font-weight:600;">Private warehouse path</div>
+↓<br>Snowflake staging<br>↓<br>dbt fact and dimension models<br>↓<br>Analytical marts<br>↓<br><strong>Native Snowflake BI</strong>
+</div>
+<div style="flex:1;min-width:220px;text-align:center;line-height:1.8;padding:12px;background:#0B1424;border-radius:8px;">
+<div style="color:#2DD4BF;font-weight:600;">Public demonstration path</div>
+↓<br>Committed CSV seeds<br>↓<br>pandas transformation<br>↓<br>Equivalent metric definitions<br>↓<br><strong>Streamlit + Plotly</strong>
+</div>
+</div>
+</div>
+""", unsafe_allow_html=True)
+st.markdown("""
 **Warehouse reporting path:** Synthetic CSV seeds → Snowflake staging views → dbt customer dimension and transaction fact → analytical marts → native Snowflake dashboard.
 
 **Public demonstration path:** Committed CSV seeds → equivalent pandas normalization and financial metric logic → interactive Streamlit charts. This path does not query Snowflake.
