@@ -347,6 +347,23 @@ st.markdown("""
 The historical dbt checks cover uniqueness, required fields, referential integrity, accepted values, amount integrity, mart grain and financial reconciliation. They are recorded build results, not tests executed by this app.
 """)
 st.markdown("[dbt build evidence](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/blob/main/dbt-build-results.png) · [dbt lineage](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/blob/main/dbt-lineage-graph.png) · [Business report](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/blob/main/docs/business_findings.md)")
+st.markdown("#### Advanced data engineering & automated validation")
+st.caption("Recorded Snowflake lab and GitHub Actions results · independent of dashboard filters")
+for col, (label, value, detail, color) in zip(st.columns(3), [
+    ("Incremental MERGE", "5,001 rows", "1 insert + 1 update; replay affected 0 rows", BLUE),
+    ("SCD Type 2 snapshot", "501 versions", "500 current customers + 1 historical version", TEAL),
+    ("GitHub Actions CI", "2/2 jobs", "First verified workflow run passed", GREEN),
+]):
+    with col:
+        kpi_card(label, value, detail, color)
+st.markdown("""
+**Incremental processing:** A separate dbt fact model simulates a backdated transaction and a pending-to-completed update. Snowflake query history verifies one insert, one update and zero affected rows on replay.
+
+**Customer history:** A separate check-strategy dbt snapshot preserves the previous Standard tier and the current Premium tier for a simulated customer upgrade. Reconciliation tests verify validity boundaries and exactly one current version per customer.
+
+**Continuous integration:** GitHub Actions checks dbt project configuration, synthetic seed integrity and Streamlit dashboard regressions without connecting to Snowflake. The public app does not execute the labs, and their simulated changes are not included in its financial KPIs.
+""")
+st.markdown("[Incremental lab](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/blob/main/docs/incremental_processing.md) · [Snapshot lab](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/blob/main/docs/customer_history_snapshot.md) · [CI evidence](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/runs/48771298528)")
 st.caption(f"Data provenance: {raw_count:,} raw transaction rows, {len(fact):,} distinct rows. "
            "Financial amounts are aggregated in integer cents before conversion to USD. "
            "Fee revenue is simulated, not profit; customer value covers the selected period.")
