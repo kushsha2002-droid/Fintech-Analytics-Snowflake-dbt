@@ -8,4 +8,4 @@ Two independent jobs:
 
 The CI dbt versions match the recorded local Snowflake lab environment, including the Core prerelease. The public dashboard uses its own pinned requirements. No actual Snowflake connection, SQL execution, dbt data-test execution or deployment is performed by CI. Live warehouse build results are documented separately. This is continuous integration, not automated warehouse deployment.
 
-Status: implementation prepared; verify the first workflow run before claiming successful CI.
+Status: verified on December 11, 2026. [Portfolio CI run #1](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/runs/48771298528) completed successfully in 33 seconds (commit `e706763`). Both jobs passed: offline dbt project validation (base, lab baseline and lab change configurations) and synthetic seed/dashboard regression tests. These results verify CI only; they do not represent a new live Snowflake build.
