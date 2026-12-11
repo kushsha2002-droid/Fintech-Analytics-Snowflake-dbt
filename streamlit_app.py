@@ -1,4 +1,5 @@
 from pathlib import Path
+from html import escape
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -17,6 +18,16 @@ st.markdown("""
 [data-testid="stMetricLabel"] {color:#AAB9CD;}
 [data-testid="stMetricValue"] {font-weight:650;font-size:clamp(1.4rem,2.1vw,2.05rem);}
 h1,h2,h3 {letter-spacing:-0.035em;}
+.kpi-card {background:#152237;border:1px solid #2A3B52;border-top:3px solid var(--accent);border-radius:12px;padding:16px 18px;min-height:130px;margin-bottom:5px;}
+.kpi-label {color:#B4C3D7;font-size:0.80rem;font-weight:600;letter-spacing:.045em;text-transform:uppercase;}
+.kpi-value {color:var(--accent);font-weight:700;font-size:clamp(1.6rem,2.6vw,2.6rem);line-height:1.35;font-variant-numeric:tabular-nums;}
+.kpi-detail {color:#AAB9CD;font-size:.83rem;}
+.insight {background:#152237;border-left:3px solid var(--accent);border-radius:8px;padding:13px 16px;min-height:108px;}
+.insight-label {font-size:.78rem;color:#AAB9CD;text-transform:uppercase;letter-spacing:.04em;}
+.insight-value {font-size:1.13rem;font-weight:650;color:#E2E8F0;margin:4px 0;}
+.insight-detail {font-size:.82rem;color:#B4C3D7;}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap:.7rem;}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -62,6 +73,34 @@ def money(value):
     return "$" + f"{value:,.2f}"
 
 
+def compact_money(value):
+    if abs(value) >= 1_000_000:
+        return "$" + f"{value / 1_000_000:,.2f}M"
+    if abs(value) >= 1_000:
+        return "$" + f"{value / 1_000:,.2f}K"
+    return money(value)
+
+
+def kpi_card(label, value, detail, color):
+    st.markdown(
+        f'<div class="kpi-card" style="--accent:{color}">'
+        f'<div class="kpi-label">{escape(label)}</div>'
+        f'<div class="kpi-value">{escape(value)}</div>'
+        f'<div class="kpi-detail">{escape(detail)}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def insight_card(label, value, detail, color):
+    st.markdown(
+        f'<div class="insight" style="--accent:{color}">'
+        f'<div class="insight-label">{escape(label)}</div>'
+        f'<div class="insight-value">{escape(value)}</div>'
+        f'<div class="insight-detail">{escape(detail)}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
 def polish(fig, height=320):
     fig.update_layout(
         template="plotly_dark", height=height,
@@ -84,20 +123,28 @@ def trend(data, metric, color, percent=False):
     fig = go.Figure(go.Scatter(
         x=pd.to_datetime(data["month"] + "-01"), y=data[metric],
         mode="lines+markers", line={"color": color, "width": 3}, marker={"size": 7},
-        fill="tozeroy", fillcolor="rgba(96,165,250,0.10)" if not percent else "rgba(45,212,191,0.10)",
         hovertemplate="%{x|%b %Y}<br>" + ("%{y:.2%}" if percent else "$%{y:,.2f}") + "<extra></extra>",
     ))
     polish(fig)
     fig.update_xaxes(tickformat="%b", dtick="M1")
-    fig.update_yaxes(tickformat=".0%" if percent else "$,.0f", rangemode="tozero")
+    low, high = float(data[metric].min()), float(data[metric].max())
     if percent:
-        fig.update_yaxes(range=[0, 1])
+        pad = max((high - low) * 0.25, 0.02)
+        lower, upper = max(0.0, low - pad), min(1.0, high + pad)
+        fig.update_yaxes(tickformat=".1%", range=[lower, upper])
+    else:
+        pad = max((high - low) * 0.25, high * 0.04, 1.0)
+        fig.update_yaxes(tickformat="$,.0f", range=[max(0.0, low - pad), high + pad])
+    if len(data) == 1:
+        fig.update_xaxes(tickmode="array", tickvals=pd.to_datetime(data["month"] + "-01"))
     return fig
 
 
 def ranking(data, category, metric, percent=False, height=320):
     ordered = data.sort_values([metric, category], ascending=[True, False])
     colors = [RED if percent else MARKETS.get(x, BLUE) for x in ordered[category]]
+    if category == "customer_id" and colors:
+        colors[-1] = TEAL
     labels = [f"{v:.2%}" if percent else money(v) for v in ordered[metric]]
     fig = go.Figure(go.Bar(
         x=ordered[metric], y=ordered[category], orientation="h",
@@ -112,17 +159,36 @@ def ranking(data, category, metric, percent=False, height=320):
 
 fact, raw_count = load_data()
 st.sidebar.title("Analysis filters")
-st.sidebar.caption("Select one or multiple values in each filter.")
+st.sidebar.caption("Choose markets, an inclusive month range and transaction types.")
 countries = sorted(fact["country"].unique())
 months = sorted(fact["month"].unique())
 types = sorted(fact["transaction_type"].unique())
-chosen_countries = st.sidebar.multiselect("Customer country", countries, default=countries)
-chosen_months = st.sidebar.multiselect("Transaction month", months, default=months)
-chosen_types = st.sidebar.multiselect("Transaction type", types, default=types, format_func=str.title)
+def reset_filters():
+    st.session_state["filter_revision"] += 1
+
+
+if "filter_revision" not in st.session_state:
+    st.session_state["filter_revision"] = 0
+revision = st.session_state["filter_revision"]
+st.sidebar.button("Reset all filters", on_click=reset_filters, use_container_width=True)
+chosen_countries = st.sidebar.multiselect(
+    "Customer country", countries, default=countries, key=f"countries_{revision}",
+)
+start, end = st.sidebar.select_slider(
+    "Transaction month range", options=months, value=(months[0], months[-1]),
+    format_func=lambda value: pd.Timestamp(value + "-01").strftime("%b %Y"),
+    key=f"months_{revision}",
+)
+chosen_months = [month for month in months if start <= month <= end]
+chosen_types = st.sidebar.multiselect(
+    "Transaction type", types, default=types, format_func=str.title,
+    key=f"types_{revision}",
+)
 st.sidebar.divider()
 st.sidebar.caption("Source: committed synthetic CSV seeds. No Snowflake connection or credentials are required.")
 st.title("Fintech Transaction Intelligence")
-st.caption("2025 PERFORMANCE ANALYTICS  /  SNOWFLAKE + DBT PORTFOLIO")
+st.caption("2025 FINANCIAL PERFORMANCE  /  SNOWFLAKE · DBT · PYTHON · STREAMLIT")
+st.markdown("Portfolio by **Kushal Sharma** · [Source repository](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt)")
 st.info("Synthetic financial dataset. This public application reproduces the existing dbt metric definitions from the committed seeds; it is not a live Snowflake connection.")
 data = fact.loc[fact["country"].isin(chosen_countries)
                 & fact["month"].isin(chosen_months)
@@ -135,24 +201,49 @@ attempts = len(data)
 completed = int(data["completed"].sum())
 failed = int(data["failed"].sum())
 pending = attempts - completed - failed
+volume = data["volume_cents"].sum() / 100
+revenue = data["revenue_cents"].sum() / 100
 kpis = [
-    ("Completed volume", money(data["volume_cents"].sum() / 100)),
-    ("Simulated fee revenue", money(data["revenue_cents"].sum() / 100)),
-    ("Transaction attempts", f"{attempts:,}"),
-    ("Success rate", f"{completed / attempts:.2%}"),
-    ("Transacting customers", f"{data['customer_id'].nunique():,}"),
-    ("Failed transactions", f"{failed:,}"),
+    ("Completed volume", compact_money(volume), money(volume) + " · USD", BLUE),
+    ("Simulated fee revenue", compact_money(revenue), money(revenue) + " · USD", TEAL),
+    ("Transaction attempts", f"{attempts:,}", f"{completed:,} completed · {pending:,} pending", "#A78BFA"),
+    ("Success rate", f"{completed / attempts:.2%}", f"{completed:,} completed attempts", GREEN),
+    ("Transacting customers", f"{data['customer_id'].nunique():,}", "Distinct customers in selection", AMBER),
+    ("Failed transactions", f"{failed:,}", f"{failed / attempts:.2%} of all attempts", RED),
 ]
 for offset in [0, 3]:
-    for col, (label, value) in zip(st.columns(3), kpis[offset:offset + 3]):
-        col.metric(label, value)
-st.caption(f"Scope: {len(chosen_countries)} countries · {len(chosen_months)} months · {len(chosen_types)} transaction types")
+    for col, (label, value, detail, color) in zip(st.columns(3), kpis[offset:offset + 3]):
+        with col:
+            kpi_card(label, value, detail, color)
+st.caption(f"Scope: {len(chosen_countries)} market(s) · {len(chosen_months)} month(s) · {len(chosen_types)} transaction type(s)")
 monthly = aggregate(data, "month").sort_values("month")
 geographic = aggregate(data, "country")
 by_type = aggregate(data, "transaction_type")
 by_type["transaction_type"] = by_type["transaction_type"].str.title()
 customers = aggregate(data, "customer_id").sort_values(
     ["fee_revenue_usd", "customer_id"], ascending=[False, True]).head(10)
+
+st.subheader("Executive insights")
+market = geographic.sort_values(["fee_revenue_usd", "country"], ascending=[False, True]).iloc[0]
+peak = monthly.sort_values(["fee_revenue_usd", "month"], ascending=[False, True]).iloc[0]
+risk = by_type.sort_values(["failure_rate", "transaction_type"], ascending=[False, True]).iloc[0]
+market_ties = int(geographic["revenue_cents"].eq(market["revenue_cents"]).sum())
+month_ties = int(monthly["revenue_cents"].eq(peak["revenue_cents"]).sum())
+risk_ties = int(by_type["failure_rate"].sub(risk["failure_rate"]).abs().lt(1e-12).sum())
+a, b, c = st.columns(3)
+with a:
+    insight_card("Leading market" + (" (tie)" if market_ties > 1 else ""),
+                 str(market["country"]).title() if market["country"] != "US" else "US",
+                 money(market["fee_revenue_usd"]) + " simulated fees", BLUE)
+with b:
+    insight_card("Peak revenue month" + (" (tie)" if month_ties > 1 else ""),
+                 pd.Timestamp(peak["month"] + "-01").strftime("%B %Y"),
+                 money(peak["fee_revenue_usd"]) + " simulated fees", TEAL)
+with c:
+    insight_card("Highest failure rate" + (" (tie)" if risk_ties > 1 else ""),
+                 str(risk["transaction_type"]),
+                 f"{risk['failure_rate']:.2%} · {int(risk['failed']):,} of {int(risk['attempts']):,} attempts", RED)
+st.caption("Descriptive findings for the current selection; no causal inference or future prediction is implied.")
 
 st.subheader("Revenue & market performance")
 left, right = st.columns(2)
@@ -169,6 +260,7 @@ with left:
 with right:
     st.markdown("**Monthly transaction success rate**")
     show(trend(monthly, "success_rate", TEAL, percent=True))
+st.caption("Trend axes are zoomed to the observed range for readability and may start above zero. Only months with matching transactions are plotted.")
 
 st.subheader("Transaction quality")
 left, right = st.columns(2)
@@ -176,7 +268,7 @@ with left:
     st.markdown("**Transaction status distribution**")
     fig = go.Figure(go.Pie(
         labels=list(STATUS), values=[completed, failed, pending], hole=0.69,
-        marker={"colors": list(STATUS.values())}, sort=False, textinfo="percent",
+        marker={"colors": list(STATUS.values())}, sort=False, texttemplate="%{percent:.2%}",
         hovertemplate="%{label}: %{value:,} (%{percent})<extra></extra>",
     ))
     polish(fig)
@@ -190,8 +282,10 @@ st.caption("Success and failure rates use all transaction attempts, including pe
 st.subheader("Customer value")
 st.markdown("**Top 10 customers by simulated fee revenue**")
 show(ranking(customers, "customer_id", "fee_revenue_usd", height=400))
-display = customers[["customer_id", "attempts", "completed", "completed_volume_usd", "fee_revenue_usd"]]
+display = customers[["customer_id", "attempts", "completed", "completed_volume_usd", "fee_revenue_usd"]].copy()
+display.insert(0, "rank", range(1, len(display) + 1))
 st.dataframe(display, hide_index=True, use_container_width=True, column_config={
+    "rank": st.column_config.NumberColumn("Rank", format="%d"),
     "customer_id": "Customer ID", "attempts": "Attempts", "completed": "Completed",
     "completed_volume_usd": st.column_config.NumberColumn("Completed volume (USD)", format="$%.2f"),
     "fee_revenue_usd": st.column_config.NumberColumn("Fee revenue (USD)", format="$%.2f"),
@@ -199,6 +293,23 @@ st.dataframe(display, hide_index=True, use_container_width=True, column_config={
 st.download_button("Download filtered transactions (CSV)", data=data.to_csv(index=False).encode("utf-8"),
                    file_name="fintech_filtered_transactions.csv", mime="text/csv")
 st.divider()
+st.subheader("Project architecture & data quality")
+st.caption("Full-dataset pipeline evidence · independent of dashboard filters")
+for col, (label, value, detail, color) in zip(st.columns(3), [
+    ("Historical dbt tests", "24/24", "Passed in the recorded Snowflake build", GREEN),
+    ("dbt SQL models", "6", "2 staging views · 4 analytical tables", BLUE),
+    ("Distinct transactions", f"{len(fact):,}", f"{raw_count - len(fact):,} duplicate seed rows removed", TEAL),
+]):
+    with col:
+        kpi_card(label, value, detail, color)
+st.markdown("""
+**Warehouse reporting path:** Synthetic CSV seeds → Snowflake staging views → dbt customer dimension and transaction fact → analytical marts → native Snowflake dashboard.
+
+**Public demonstration path:** Committed CSV seeds → equivalent pandas normalization and financial metric logic → interactive Streamlit charts. This path does not query Snowflake.
+
+The historical dbt checks cover uniqueness, required fields, referential integrity, accepted values, amount integrity, mart grain and financial reconciliation. They are recorded build results, not tests executed by this app.
+""")
+st.markdown("[dbt build evidence](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/blob/main/dbt-build-results.png) · [dbt lineage](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/blob/main/dbt-lineage-graph.png) · [Business report](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/blob/main/docs/business_findings.md)")
 st.caption(f"Data provenance: {raw_count:,} raw transaction rows, {len(fact):,} distinct rows. "
            "Financial amounts are aggregated in integer cents before conversion to USD. "
            "Fee revenue is simulated, not profit; customer value covers the selected period.")
