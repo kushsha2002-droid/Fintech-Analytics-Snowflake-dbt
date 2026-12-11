@@ -1,8 +1,10 @@
 # Fintech Customer & Transaction Analytics
 
-**Snowflake · dbt Core · SQL · Python · Streamlit · Plotly · Git · Dimensional Modeling**
+[![Portfolio CI](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/workflows/portfolio-ci.yml/badge.svg)](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/workflows/portfolio-ci.yml)
 
-An analytics engineering portfolio project that transforms synthetic financial transaction and customer records into governed-by-tests, analysis-ready datasets on Snowflake. The pipeline standardizes and deduplicates transaction data, builds customer and transaction models, and publishes monthly revenue and customer value marts.
+**Snowflake · dbt Core · SQL · Python · Streamlit · Plotly · Git · GitHub Actions · Dimensional Modeling**
+
+An analytics engineering portfolio project that transforms synthetic financial transaction and customer records into tested, analysis-ready datasets on Snowflake. The pipeline standardizes and deduplicates transaction data, builds customer and transaction models, and publishes monthly revenue and customer value marts.
 
 > **Data disclosure:** All customer and transaction records are synthetic. The project is independent and is not affiliated with any financial institution.
 
@@ -31,6 +33,8 @@ Business KPIs were independently recalculated from the committed synthetic seeds
 
 ## Data architecture
 
+The core reporting pipeline is shown below. The optional incremental and snapshot labs use separate relations and do not feed the dashboards.
+
 ```mermaid
 flowchart LR
     subgraph Seeds["Raw CSV seeds"]
@@ -58,6 +62,9 @@ flowchart LR
     M --> N
     C --> P[Public Streamlit app: pandas and Plotly]
     T --> P
+    F -.-> I[Optional incremental MERGE lab]
+    D -.-> S[Optional snapshot source view]
+    S --> H[SCD Type 2 snapshot]
 ```
 
 | Model | Materialization | Grain | Purpose |
@@ -95,7 +102,7 @@ The screenshots capture the original successful build and generated dbt document
 
 ## Data quality
 
-The project defines 21 generic tests in [models/schema.yml](models/schema.yml) and three custom SQL tests in [tests/](tests/).
+The original pipeline defines 21 generic tests in [models/schema.yml](models/schema.yml) and three custom SQL tests in [tests/](tests/).
 
 | Validation | Coverage |
 | --- | --- |
@@ -106,7 +113,7 @@ The project defines 21 generic tests in [models/schema.yml](models/schema.yml) a
 | Mart grain | Unique month-country combinations |
 | Financial reconciliation | Fee revenue reconciles from the fact model to both analytical marts |
 
-The original live build passed all 24 tests.
+The original live build passed all 24 tests. Two additional reconciliation test definitions support the opt-in incremental and snapshot labs; both passed in their respective three live validation runs.
 
 ## Business findings
 
@@ -143,8 +150,6 @@ A separate, opt-in [dbt incremental merge model](models/marts/fct_transactions_i
 An isolated, opt-in [dbt snapshot](snapshots/customer_history_snapshot_lab.yml) uses the check strategy to preserve customer attribute history (SCD Type 2). A simulated standard-to-premium tier change and replay are validated by a separate reconciliation test. The original customer dimension, seeds and reporting tables are unchanged. Live Snowflake execution on December 11, 2026 confirmed 500 baseline versions, 501 versions after the upgrade and 501 after replay, with 500 current customers throughout. All three targeted builds passed reconciliation. A read-only query independently displayed the historical Standard and current Premium versions of customer C0001. See the [snapshot lab documentation](docs/customer_history_snapshot.md) for the design, commands and recorded execution evidence.
 
 ## Continuous integration
-
-[![Portfolio CI](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/workflows/portfolio-ci.yml/badge.svg)](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/workflows/portfolio-ci.yml)
 
 GitHub Actions validates the base dbt project and optional labs using a credential-free parse-only profile, checks synthetic seed integrity and exact financial totals, and runs automated Streamlit regression tests for the full-year KPIs, combined filters, reset and empty selections. Both jobs passed in the [first workflow run](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/runs/48771298528) on December 11, 2026. CI does not connect to Snowflake or deploy warehouse objects; live build and reconciliation evidence is recorded separately. See [CI documentation](docs/continuous_integration.md).
 
@@ -192,6 +197,9 @@ Reference: [dbt Snowflake connection configuration](https://docs.getdbt.com/docs
 .
 ├── streamlit_app.py
 ├── requirements.txt
+├── .github/
+│   ├── workflows/portfolio-ci.yml
+│   └── ci/                     # Offline validation scripts and profile
 ├── .streamlit/config.toml
 ├── dbt_project.yml
 ├── seeds/
@@ -199,11 +207,16 @@ Reference: [dbt Snowflake connection configuration](https://docs.getdbt.com/docs
 │   ├── staging/
 │   ├── marts/
 │   └── schema.yml
+├── snapshots/                 # Optional SCD Type 2 lab
 ├── tests/
 ├── analyses/
 │   └── business_questions.sql
 ├── docs/
-│   └── business_findings.md
+│   ├── business_findings.md
+│   ├── incremental_processing.md
+│   ├── customer_history_snapshot.md
+│   ├── continuous_integration.md
+│   └── evidence/
 ├── dbt-build-results.png
 ├── dbt-lineage-graph.png
 └── README.md
