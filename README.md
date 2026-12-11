@@ -132,7 +132,11 @@ A dedicated `FINTECH_ANALYST_ROLE` was configured with warehouse/database/schema
 | Colombia, all months | 1,156 | $1,005,569.25 | $15,083.85 | 87.54% | 117 | 102 |
 | All countries, October | 444 | $401,717.14 | $6,025.79 | 89.19% | 295 | 31 |
 
-All three selections were observed in the native Snowflake dashboard, with exact dollar figures reconciled to the committed seeds where the native cards display rounded units. Full-year and Colombia results also matched the deployed original Streamlit version. The updated Streamlit interface retains the original data and aggregation functions; deployment regression testing of the revised controls is separate from these recorded results.
+All three selections were observed in the native Snowflake dashboard, with exact dollar figures reconciled to the committed seeds where the native cards display rounded units. Full-year and Colombia results also matched the deployed original Streamlit version. The revised Streamlit interface also passed a combined Colombia / October / Card filter test (23 attempts, 22 customers, $26,516.53 completed volume, $397.78 fee revenue, 86.96% success, 3 failures) and a reset test returning all six full-year KPIs.
+
+## Optional incremental processing lab
+
+A separate, opt-in [dbt incremental merge model](models/marts/fct_transactions_incremental_lab.sql) and [reconciliation test](tests/assert_incremental_lab_reconciliation.sql) demonstrate a controlled insert, a pending-to-completed update, a backdated arrival and an identical-batch replay. The original fact table and dashboard relations are unchanged. The lab is committed but has not yet been executed against Snowflake; its expected outcomes and commands are documented in [incremental processing](docs/incremental_processing.md). The six-model and 24-test results above refer to the original validated build.
 
 ## Reproducibility
 
