@@ -4,7 +4,7 @@
 
 **Snowflake · dbt Core · SQL · Python · Streamlit · Plotly · Git · GitHub Actions · Dimensional Modeling**
 
-An analytics engineering portfolio project that transforms synthetic financial transaction and customer records into tested, analysis-ready datasets on Snowflake. The pipeline standardizes and deduplicates transaction data, builds customer and transaction models, and publishes monthly revenue and customer value marts.
+An analytics engineering case study that transforms synthetic financial transaction and customer records into tested, analysis-ready datasets on Snowflake. The pipeline standardizes and deduplicates transaction data, builds customer and transaction models, and publishes monthly revenue and customer value marts.
 
 > **Data disclosure:** All customer and transaction records are synthetic. The project is independent and is not affiliated with any financial institution.
 
@@ -33,7 +33,7 @@ Business KPIs were independently recalculated from the committed synthetic seeds
 
 ## Data architecture
 
-The core reporting pipeline is shown below. The optional incremental and snapshot labs use separate relations and do not feed the dashboards.
+The core reporting pipeline is shown below. Incremental processing and customer-history validation use isolated relations outside the reporting pipeline.
 
 ```mermaid
 flowchart LR
@@ -62,7 +62,7 @@ flowchart LR
     M --> N
     C --> P[Public Streamlit app: pandas and Plotly]
     T --> P
-    F -.-> I[Optional incremental MERGE lab]
+    F -.-> I[Incremental MERGE validation]
     D -.-> S[Optional snapshot source view]
     S --> H[SCD Type 2 snapshot]
 ```
@@ -113,7 +113,7 @@ The original pipeline defines 21 generic tests in [models/schema.yml](models/sch
 | Mart grain | Unique month-country combinations |
 | Financial reconciliation | Fee revenue reconciles from the fact model to both analytical marts |
 
-The original live build passed all 24 tests. Two additional reconciliation test definitions support the opt-in incremental and snapshot labs; both passed in their respective three live validation runs.
+The original live build passed all 24 tests. Two additional reconciliation tests cover the isolated incremental and snapshot models; both passed in their respective three live validation runs.
 
 ## Business findings
 
@@ -141,17 +141,17 @@ A dedicated `FINTECH_ANALYST_ROLE` was configured with warehouse/database/schema
 
 All three selections were observed in the native Snowflake dashboard, with exact dollar figures reconciled to the committed seeds where the native cards display rounded units. Full-year and Colombia results also matched the deployed original Streamlit version. The revised Streamlit interface also passed a combined Colombia / October / Card filter test (23 attempts, 22 customers, $26,516.53 completed volume, $397.78 fee revenue, 86.96% success, 3 failures) and a reset test returning all six full-year KPIs.
 
-## Optional incremental processing lab
+## Incremental processing and idempotency
 
-A separate, opt-in [dbt incremental merge model](models/marts/fct_transactions_incremental_lab.sql) and [reconciliation test](tests/assert_incremental_lab_reconciliation.sql) demonstrate a controlled insert, a pending-to-completed update, a backdated arrival and an identical-batch replay. The original fact table and dashboard relations are unchanged. The lab was successfully executed on December 11, 2026. All three targeted builds passed reconciliation (5,000 baseline rows → 5,001 after the delta → 5,001 after replay). Snowflake query history independently confirmed one insert and one update on the first MERGE and zero affected rows on replay. See the [incremental processing documentation](docs/incremental_processing.md) and [Snowflake execution evidence](docs/evidence/incremental_merge_history.csv). The six-model and 24-test results above refer to the original validated build.
+A separate, opt-in [dbt incremental merge model](models/marts/fct_transactions_incremental_lab.sql) and [reconciliation test](tests/assert_incremental_lab_reconciliation.sql) demonstrate a controlled insert, a pending-to-completed update, a backdated arrival and an identical-batch replay. The original fact table and dashboard relations are unchanged. The incremental model was successfully executed on December 11, 2026. All three targeted builds passed reconciliation (5,000 baseline rows → 5,001 after the delta → 5,001 after replay). Snowflake query history independently confirmed one insert and one update on the first MERGE and zero affected rows on replay. See the [incremental processing documentation](docs/incremental_processing.md) and [Snowflake execution evidence](docs/evidence/incremental_merge_history.csv). The six-model and 24-test results above refer to the original validated build.
 
-## Optional customer history snapshot lab
+## Customer history and SCD Type 2
 
-An isolated, opt-in [dbt snapshot](snapshots/customer_history_snapshot_lab.yml) uses the check strategy to preserve customer attribute history (SCD Type 2). A simulated standard-to-premium tier change and replay are validated by a separate reconciliation test. The original customer dimension, seeds and reporting tables are unchanged. Live Snowflake execution on December 11, 2026 confirmed 500 baseline versions, 501 versions after the upgrade and 501 after replay, with 500 current customers throughout. All three targeted builds passed reconciliation. A read-only query independently displayed the historical Standard and current Premium versions of customer C0001. See the [snapshot lab documentation](docs/customer_history_snapshot.md) for the design, commands and recorded execution evidence.
+An isolated, opt-in [dbt snapshot](snapshots/customer_history_snapshot_lab.yml) uses the check strategy to preserve customer attribute history (SCD Type 2). A simulated standard-to-premium tier change and replay are validated by a separate reconciliation test. The original customer dimension, seeds and reporting tables are unchanged. Live Snowflake execution on December 11, 2026 confirmed 500 baseline versions, 501 versions after the upgrade and 501 after replay, with 500 current customers throughout. All three targeted builds passed reconciliation. A read-only query independently displayed the historical Standard and current Premium versions of customer C0001. See the [customer history documentation](docs/customer_history_snapshot.md) for the design, commands and recorded execution evidence.
 
 ## Continuous integration
 
-GitHub Actions validates the base dbt project and optional labs using a credential-free parse-only profile, checks synthetic seed integrity and exact financial totals, and runs automated Streamlit regression tests for the full-year KPIs, combined filters, reset and empty selections. Both jobs passed in the [first workflow run](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/runs/48771298528) on December 11, 2026. CI does not connect to Snowflake or deploy warehouse objects; live build and reconciliation evidence is recorded separately. See [CI documentation](docs/continuous_integration.md).
+GitHub Actions validates the base dbt project and isolated validation models using a credential-free parse-only profile, checks synthetic seed integrity and exact financial totals, and runs automated Streamlit regression tests for the full-year KPIs, combined filters, reset and empty selections. Both jobs passed in the [first workflow run](https://github.com/kushsha2002-droid/Fintech-Analytics-Snowflake-dbt/actions/runs/48771298528) on December 11, 2026. CI does not connect to Snowflake or deploy warehouse objects; live build and reconciliation evidence is recorded separately. See [CI documentation](docs/continuous_integration.md).
 
 ## Reproducibility
 
@@ -207,7 +207,7 @@ Reference: [dbt Snowflake connection configuration](https://docs.getdbt.com/docs
 │   ├── staging/
 │   ├── marts/
 │   └── schema.yml
-├── snapshots/                 # Optional SCD Type 2 lab
+├── snapshots/                 # Isolated SCD Type 2 snapshot
 ├── tests/
 ├── analyses/
 │   └── business_questions.sql
